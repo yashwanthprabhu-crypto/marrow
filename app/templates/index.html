@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Content Upload & Review</title>
+    <link rel="stylesheet" href="/static/app.css?v=2" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div>
+          <div class="title">Content Upload & Review</div>
+          <div class="subtitle">Upload a movie CSV → store in MongoDB → query with filters and sorting</div>
+        </div>
+        <div class="header-actions">
+          <a class="link" href="/api/health" target="_blank" rel="noreferrer">Health</a>
+          <button class="btn btn-ghost" id="btnRefresh">Refresh</button>
+        </div>
+      </header>
+
+      <main class="grid">
+        <section class="card">
+          <div class="card-title">Upload CSV</div>
+          <div class="card-subtitle">Supports large files; background mode uses Celery + Redis.</div>
+
+          <form id="uploadForm" class="form">
+            <label class="field">
+              <div class="label">CSV file</div>
+              <input id="file" name="file" type="file" accept=".csv,text/csv" required />
+            </label>
+
+            <label class="toggle">
+              <input id="background" type="checkbox" />
+              <span>Ingest in background</span>
+            </label>
+
+            <div class="row">
+              <button class="btn" type="submit" id="btnUpload">Upload</button>
+              <button class="btn btn-ghost" type="button" id="btnClear">Clear results</button>
+            </div>
+
+            <div class="progress" id="uploadProgress" hidden>
+              <div class="progress-bar" id="uploadProgressBar"></div>
+            </div>
+          </form>
+
+          <div class="output">
+            <div class="output-title">Upload result</div>
+            <pre class="pre" id="uploadResult">(no upload yet)</pre>
+            <div class="muted" id="taskHint" hidden>Background upload queued. We’ll poll task status automatically.</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">Browse movies</div>
+          <div class="card-subtitle">Filter by year/language and sort by key fields.</div>
+
+          <div class="query">
+            <label class="field"><div class="label">Page</div><input id="page" type="number" min="1" value="1" /></label>
+            <label class="field"><div class="label">Limit (max 200)</div><input id="limit" type="number" min="1" max="200" value="20" /></label>
+            <label class="field"><div class="label">Year</div><input id="year" type="number" min="1800" max="3000" placeholder="e.g. 2022" /></label>
+            <label class="field"><div class="label">Language</div><input id="language" type="text" placeholder="e.g. en" /></label>
+            <label class="field">
+              <div class="label">Sort by</div>
+              <select id="sort_by">
+                <option value="release_date">release_date</option>
+                <option value="rating">rating</option>
+                <option value="vote_count">vote_count</option>
+                <option value="release_year">release_year</option>
+                <option value="title">title</option>
+                <option value="budget">budget</option>
+                <option value="revenue">revenue</option>
+                <option value="runtime">runtime</option>
+              </select>
+            </label>
+            <label class="field">
+              <div class="label">Order</div>
+              <select id="order">
+                <option value="desc">desc</option>
+                <option value="asc">asc</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="row">
+            <button class="btn btn-secondary" id="fetchBtn" type="button">Fetch movies</button>
+            <div class="muted" id="stats"></div>
+          </div>
+
+          <details class="raw" style="margin-top: 10px;">
+            <summary>Advanced filters</summary>
+            <div class="query" style="margin-top: 10px;">
+              <label class="field"><div class="label">Title contains</div><input id="f_title" type="text" /></label>
+              <label class="field"><div class="label">Original title contains</div><input id="f_original_title" type="text" /></label>
+              <label class="field"><div class="label">Overview contains</div><input id="f_overview" type="text" /></label>
+              <label class="field"><div class="label">Status</div><input id="f_status" type="text" /></label>
+              <label class="field"><div class="label">Homepage contains</div><input id="f_homepage" type="text" /></label>
+              <label class="field"><div class="label">Original language (exact)</div><input id="f_original_language" type="text" /></label>
+              <label class="field"><div class="label">Languages contains (comma-separated)</div><input id="f_languages" type="text" /></label>
+              <label class="field"><div class="label">Genre IDs (comma-separated)</div><input id="f_genre_id" type="text" /></label>
+              <label class="field"><div class="label">Production company IDs (comma-separated)</div><input id="f_production_company_id" type="text" /></label>
+              <label class="field"><div class="label">Rating min</div><input id="f_rating_min" type="number" step="0.1" /></label>
+              <label class="field"><div class="label">Rating max</div><input id="f_rating_max" type="number" step="0.1" /></label>
+              <label class="field"><div class="label">Vote count min</div><input id="f_vote_count_min" type="number" step="1" /></label>
+              <label class="field"><div class="label">Vote count max</div><input id="f_vote_count_max" type="number" step="1" /></label>
+              <label class="field"><div class="label">Budget min</div><input id="f_budget_min" type="number" step="1" /></label>
+              <label class="field"><div class="label">Budget max</div><input id="f_budget_max" type="number" step="1" /></label>
+              <label class="field"><div class="label">Revenue min</div><input id="f_revenue_min" type="number" step="1" /></label>
+              <label class="field"><div class="label">Revenue max</div><input id="f_revenue_max" type="number" step="1" /></label>
+              <label class="field"><div class="label">Runtime min</div><input id="f_runtime_min" type="number" step="1" /></label>
+              <label class="field"><div class="label">Runtime max</div><input id="f_runtime_max" type="number" step="1" /></label>
+              <label class="field"><div class="label">Release year min</div><input id="f_release_year_min" type="number" step="1" /></label>
+              <label class="field"><div class="label">Release year max</div><input id="f_release_year_max" type="number" step="1" /></label>
+            </div>
+          </details>
+
+          <details class="raw">
+            <summary>Raw JSON response</summary>
+            <pre class="pre" id="moviesResult">(no response yet)</pre>
+          </details>
+
+          <div class="table-wrap" id="tableWrap" hidden>
+            <table class="table" id="moviesTable">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Year</th>
+                  <th>Lang</th>
+                  <th>Rating</th>
+                  <th>Votes</th>
+                  <th>Release</th>
+                  <th>Status</th>
+                  <th>Budget</th>
+                  <th>Revenue</th>
+                  <th>Runtime</th>
+                  <th>Homepage</th>
+                </tr>
+              </thead>
+              <tbody id="moviesTbody"></tbody>
+            </table>
+          </div>
+
+          <div class="empty" id="emptyState">
+            <div class="empty-title">No results yet</div>
+            <div class="empty-body">Upload a CSV, then click “Fetch movies”.</div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer"><div class="muted">Flask + MongoDB. Optional Celery + Redis.</div></footer>
+    </div>
+
+    <div class="toast" id="toast" hidden>
+      <div class="toast-title" id="toastTitle"></div>
+      <div class="toast-body" id="toastBody"></div>
+    </div>
+
+    <script src="/static/app.js?v=2"></script>
+  </body>
+</html>
